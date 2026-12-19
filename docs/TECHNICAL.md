@@ -1,8 +1,12 @@
 # ことばの庭 · 技术文档
 
-[使用说明](../README.md) · [Notion 设置](NOTION_SETUP.md) · [导出和恢复](#导出和恢复) · [验证与发布](#验证与发布)
+**简体中文** · [English](TECHNICAL.en.md)
 
-一款适合 iPhone 和桌面的日语复习 PWA。ChatGPT 通过现有 Notion 连接器整理课程，应用直接读取 Cards 数据源并回写复习进度。全部应用资源在本地打包，无代理、账号后端、OpenAI API 或分析服务。
+[使用说明](../README.md) · [个人部署指南](DEPLOY.md) · [Notion 设置](NOTION_SETUP.md) · [导出和恢复](#导出和恢复) · [验证与发布](#验证与发布)
+
+> [作者的站点](https://mdw771.github.io/kotoba-no-niwa/)仅供演示。日常使用请先[发布到自己的 GitHub Pages](DEPLOY.md)，只在自己的站点输入 Notion 令牌。
+
+这是一款适合 iPhone 和桌面的日语复习 PWA。ChatGPT 通过现有 Notion 连接器整理课程，应用直接读取 Cards 数据源并回写复习进度。全部应用资源在本地打包，无代理、账号后端、OpenAI API 或分析服务。
 
 ## 本地运行
 
@@ -83,7 +87,7 @@ IndexedDB 数据库 `kotoba-no-niwa` 使用版本 2。每次评分在同一事�
 
 ## 安装与安全边界
 
-在 iPhone Safari 打开可信的 HTTPS 站点，轻点「分享 → 添加到主屏幕」。从主屏幕启动并同步后再尝试离线。应用更新需要在复习结束后确认。浏览器可能回收存储，未同步事件可能丢失。不要依赖 iOS 后台同步。定期导出，并在换设备前检查待同步数。
+在 iPhone Safari 打开自己的 HTTPS 站点，轻点「分享 → 添加到主屏幕」。从主屏幕启动并同步后再尝试离线。应用更新需要在复习结束后确认。浏览器可能回收存储，未同步事件可能丢失。不要依赖 iOS 后台同步。定期导出，并在换设备前检查待同步数。
 
 令牌默认只保留在内存。「记住」使用浏览器 IndexedDB 明文保存，同源脚本有能力读取。请只访问自己信任的站点，使用最小权限。GitHub Pages 的同一主机下不同项目路径共享源，建议使用独立可信来源。生产 CSP 限制连接目标，服务工作线程只预缓存静态资源。Notion 服务、免费额度及设备存储均无可用性保证。此项目不会自动购买或升级服务。
 
@@ -108,28 +112,17 @@ npm run probe
 - 通过连接器改写讲解并同步，确认复习进度不变。
 - 在真实 iPhone 上检查主屏幕安装、冷启动后离线评分、联网同步、日语语音、分享文件和更新提示。桌面 WebKit 与窄视口模拟不能代替真机。
 
-### 当前线上站点
+### 发布到自己的 GitHub Pages
 
-[打开ことばの庭](https://mdw771.github.io/kotoba-no-niwa/) · [静态发布仓库](https://github.com/mdw771/kotoba-no-niwa)
+请先按[个人部署指南](DEPLOY.md)复制源码仓库，在自己的副本中配置 Pages。上面的克隆命令适合本地试用。要发布修改，请克隆自己副本的地址，在该副本中提交代码。
 
-源码维护在 [kotoba-no-niwa-app](https://github.com/mdw771/kotoba-no-niwa-app)。推送源码不会自动更新线上站点。Pages 从独立静态仓库的 `main` 分支根目录发布，仓库只放 `dist/` 的内容和空文件 `.nojekyll`。源码、笔记和本地数据不随站点发布。不要把源码目录直接推到此仓库。首次从本地预览切换到线上时，需要在新地址重新连接 Notion。先在原地址同步或导出未上传的复习记录。
+[发布流程](../.github/workflows/pages.yml)只接受手动触发。在自己的仓库打开 **Actions → Deploy to my GitHub Pages → Run workflow**。工作流会拒绝在作者的源码仓库和演示仓库中运行。从当前仓库的 Pages 配置读取站点路径后，工作流会安装依赖，运行代码检查和单元测试，构建应用，只发布 `dist/` 内的静态资源。发布结果会显示站点链接。无需配置 Notion 凭据。推送代码或同步上游后，再手动运行一次才会更新站点。
 
-更新时从本地项目根目录运行下列命令。使用独立的临时克隆，检查变动只有预期静态资源，再执行最后的提交和推送。若远端出现其他文件，先核对用途。
-
-```sh
-npm run lint && npm test && PAGES_BASE=/kotoba-no-niwa/ npm run build &&
-site=$(mktemp -d) &&
-git clone --branch main --single-branch https://github.com/mdw771/kotoba-no-niwa.git "$site" &&
-rsync -a --delete --exclude=.git --exclude=.nojekyll dist/ "$site/" &&
-git -C "$site" status --short
-```
+本地默认基路径为 `/kotoba-no-niwa/`。如需模拟自己的站点，构建和预览时请使用相同的路径，保留两端斜线。发布在域名根目录时使用 `/`。
 
 ```sh
-git -C "${site:?}" add -A &&
-git -C "$site" commit -m "Update Kotoba no Niwa static site" &&
-git -C "$site" push origin main
+PAGES_BASE=/kotoba-no-niwa-app/ npm run build
+PAGES_BASE=/kotoba-no-niwa-app/ npm run preview
 ```
 
-### 在其他仓库构建
-
-默认基路径为 /kotoba-no-niwa/。可以设置 `PAGES_BASE=/repo-name/ npm run build`，保留两端斜线。应用在同一入口内切换页面，无需服务端路由。若使用包含源码的仓库，可在 GitHub Pages 的 Source 选择 GitHub Actions，手动运行 Publish Kotoba no Niwa。工作流按仓库名设定项目路径，只发布 dist。用户站点或独立域名根目录应将工作流的 PAGES_BASE 改为 /。不要添加 Notion Secrets。参考 [GitHub Pages 工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) 和 [使用限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)。
+应用在同一入口内切换页面，无需服务端路由。换站点前请先在旧地址同步并导出数据，再在新站点连接同一数据源。参考 [GitHub Pages 工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) 和 [使用限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)。

@@ -1,6 +1,10 @@
 # 把自己的卡片接到「ことばの庭」
 
-[返回使用说明](../README.md) · [打开应用](https://mdw771.github.io/kotoba-no-niwa/)
+**简体中文** · [English](NOTION_SETUP.en.md)
+
+[返回使用说明](../README.md) · [发布自己的站点](DEPLOY.md)
+
+> **请先[部署到自己的 GitHub Pages](DEPLOY.md)。** 作者的站点仅供演示。请在自己的网址上完成连接，切勿把令牌粘贴到演示站或 GitHub。
 
 初次设置建议在电脑上完成 Notion 的操作。如果打算用 iPhone 主屏幕上的应用复习，最后一步就在那台手机上做。
 
@@ -87,7 +91,7 @@ Last Review ID   rich_text
 
 ## 第四步 验证并同步
 
-打开 [ことばの庭](https://mdw771.github.io/kotoba-no-niwa/)，进入 **设置 → 连接 Notion**。
+打开 GitHub 在你发布成功后给出的**个人站点网址**，确认地址属于自己的账号或域名，再进入 **设置 → 连接 Notion**。
 
 1. 粘贴令牌。建议第一次先不勾选「在此设备记住令牌」。
 2. 选 **数据源 ID** 或 **数据库 ID**，粘贴第二步对应的那串字符。

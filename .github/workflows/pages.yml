@@ -1,9 +1,9 @@
-name: Publish Kotoba no Niwa
+name: Deploy to my GitHub Pages
+run-name: Publish ${{ github.repository }} to its own GitHub Pages site
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: pages
@@ -12,8 +12,25 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
+      - name: Check the destination repository
+        run: |
+          case "$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" in
+            mdw771/kotoba-no-niwa-app|mdw771/kotoba-no-niwa)
+              echo "::error::The author's site is for demos only. Fork the source and run this workflow in your own repository. See docs/DEPLOY.en.md."
+              echo "::error::作者站点仅供演示。请在自己的源码副本中运行此流程，详见 docs/DEPLOY.md。"
+              exit 1
+              ;;
+          esac
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read this repository's Pages URL
+        id: pages
+        uses: actions/configure-pages@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -23,8 +40,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          PAGES_BASE: /${{ github.event.repository.name }}/
-      - uses: actions/upload-pages-artifact@v4
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}/
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
@@ -39,4 +56,17 @@ jobs:
     steps:
       - name: Deploy static site
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+      - name: Show the personal site URL
+        env:
+          SITE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          {
+            echo "### 个人站点 · Your GitHub Pages site"
+            echo
+            echo "[打开个人站点 · Open your site]($SITE_URL)"
+            echo
+            echo "作者站点仅供演示。只在上方自己的站点内连接 Notion，切勿把令牌填进 GitHub。"
+            echo
+            echo "The author's site is for demos only. Connect Notion on your own site above. Keep your token out of GitHub."
+          } >> "$GITHUB_STEP_SUMMARY"

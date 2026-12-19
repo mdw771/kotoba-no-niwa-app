@@ -1,6 +1,10 @@
 # 给 ChatGPT 的制卡指令
 
+**简体中文** · [English](AGENT_GUIDE.en.md)
+
 [返回使用说明](../README.md) · [先准备 Notion 卡片表](NOTION_SETUP.md)
+
+作者站点仅供演示。使用个人卡片时，请先[发布自己的 GitHub Pages 站点](DEPLOY.md)，在自己的站点里连接 Notion。
 
 先确认你的 ChatGPT 能读取并更新指定的 Notion 表格。复制下方整段文字到私人对话或项目指令里，填入 Cards 数据源 ID 或数据库 ID，至少填一项。时区可以写「北京时间」等你日常使用的时间。不要把实际 ID 填回公开仓库，也不要在对话里提供令牌。
 
