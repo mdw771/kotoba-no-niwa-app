@@ -15,7 +15,11 @@ export function instant(value: string) {
   return new Date(value).toISOString()
 }
 
-export function hydrate(s: Schedule, page: string) {
+export function hydrate(
+  s: Schedule,
+  page: string,
+  matchesTime = (value: string, exact: string) => value === exact,
+) {
   const env = JSON.parse(s.state)
   if (
     env?.schemaVersion !== version.schemaVersion ||
@@ -46,8 +50,8 @@ export function hydrate(s: Schedule, page: string) {
     s.lapses >= s.count ||
     !card.lastReviewAt ||
     card.dueAt <= card.lastReviewAt ||
-    card.dueAt.toISOString() !== instant(s.due) ||
-    card.lastReviewAt.toISOString() !== instant(s.last) ||
+    !matchesTime(instant(s.due), card.dueAt.toISOString()) ||
+    !matchesTime(instant(s.last), card.lastReviewAt.toISOString()) ||
     ![card.stability, card.stabilityFast, card.difficulty].every((n) => n > 0 && Number.isFinite(n)) ||
     !Number.isInteger(card.learningStep) ||
     card.learningStep < 0 ||

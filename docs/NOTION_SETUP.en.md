@@ -122,6 +122,6 @@ Tap **Sync now** and search for the word in **Library**. You can also [ask ChatG
 | Cards appear in Library but not Today. | Check due dates, the daily new card limit, suspended cards and card errors. |
 | The app asks for my token again. | By default it keeps the token for the current session only. Enter it again. If it leaked, rotate it immediately in Notion and close all app tabs. |
 | I want to disconnect. | Tap **Forget connection, keep cards**. Cards and pending reviews remain on this device, which matters on shared devices. |
-| The app reports a sync conflict. | Export first and compare both versions. Choose **Discard local changes** only if you want to keep the Notion version. See [recovery instructions](TECHNICAL.en.md#export-and-recovery). |
+| The app reports a sync conflict. | Export first, update the app and tap **Sync now**. The app clears conflicts for verified, already saved reviews. Compare both versions if a conflict remains. Choose **Discard local changes** only if you want to keep the Notion version. See [recovery instructions](TECHNICAL.en.md#export-and-recovery). |
 
 If your workspace has a quota, check [Notion’s workspace limits](https://developers.notion.com/reference/workspace-block-limits). Each rating updates an existing card. The app never buys services on your behalf.

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
+import { ratings } from '../../src/domain/model'
 import { Notion } from '../../src/data/notion'
 import { schema, enums, checkSchema, decode, patch, type Page } from '../../src/data/codec'
-import { review } from '../../src/domain/scheduler'
+import { hydrate, review } from '../../src/domain/scheduler'
 const source = crypto.randomUUID(),
   id = crypto.randomUUID()
 const props = Object.fromEntries(
@@ -59,6 +60,35 @@ it('round-trips scheduling only, including dates, kana and surrogate pairs', () 
   expect(Object.keys(properties)).toHaveLength(8)
   for (const p of Object.values(page.properties)) Object.assign(p, properties[p.id])
   expect(decode(page, source, fields)).toMatchObject({ front: '日本中文', remote: s, status: 'Active' })
+})
+it.each(ratings)('restores exact %s times from state when Notion truncates to minutes', (rating) => {
+  const page = row()
+  const s = review(id, null, new Date('2025-01-01T23:59:58.765Z'), rating, crypto.randomUUID())
+  const { properties } = patch(s, fields)
+  for (const p of Object.values(page.properties)) Object.assign(p, properties[p.id])
+  page.properties['Last Reviewed'].date = { start: '2025-01-01T17:59:00.000-06:00' }
+  page.properties['Next Review'].date = { start: s.due.slice(0, 16) + ':00.000Z' }
+  const decoded = decode(page, source, fields)
+  expect(decoded.issue).toBeUndefined()
+  expect(decoded.remote).toEqual(s)
+  // Local and imported schedules must still agree down to the millisecond.
+  expect(() => hydrate({ ...s, last: '2025-01-01T23:59:00.000Z' }, id)).toThrow('state')
+})
+it('rejects other date changes and inconsistent metadata even within the same minute', () => {
+  const page = row()
+  const s = review(id, null, new Date('2025-01-01T23:59:58.765Z'), 'Good', crypto.randomUUID())
+  const { properties } = patch(s, fields)
+  for (const p of Object.values(page.properties)) Object.assign(p, properties[p.id])
+  for (const start of ['2025-01-01T23:59:58.764Z', '2025-01-02T00:00:00Z', '2025-01-01', '']) {
+    page.properties['Last Reviewed'].date = { start }
+    expect(decode(page, source, fields)).toMatchObject({ issue: 'state', remote: null })
+  }
+  page.properties['Last Reviewed'].date = { start: '2025-01-01T23:59:00Z' }
+  page.properties['Next Review'].date = { start: new Date(Date.parse(s.due) + 60000).toISOString() }
+  expect(decode(page, source, fields).issue).toBe('state')
+  page.properties['Next Review'].date = { start: s.due }
+  page.properties['Review Count'].number = 2
+  expect(decode(page, source, fields).issue).toBe('state')
 })
 it('follows cursors and explicitly requests page fields', async () => {
   const send = vi.fn(async (url: RequestInfo | URL, options?: RequestInit) => {

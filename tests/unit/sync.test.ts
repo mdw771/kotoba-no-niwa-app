@@ -81,6 +81,57 @@ it('preserves an ambiguous write until readback succeeds and never posts it twic
   await sync(api, connection)
   expect(spy).toHaveBeenCalledOnce()
 })
+it('clears an old false conflict only for the exact confirmed review, without rewriting history', async () => {
+  const { api, connection, source, cards } = await setup()
+  const event = await rate(cards[0], 'Good')
+  const other = await rate(cards[1], 'Good')
+  const [op, different] = (await load(source)).pending
+  await api.write(op.page, op.result)
+  await api.write(
+    different.page,
+    review(different.page, null, new Date(other.time), 'Good', crypto.randomUUID()),
+  )
+  const write = vi.spyOn(api, 'write')
+  await merge(
+    connection,
+    api.rows.map((r) => ({ ...r, issue: 'state', remote: null, rawSchedule: 'invalid' })),
+  )
+  expect((await load(source)).pending.map((o) => o.status)).toEqual(['conflict', 'conflict'])
+  await sync(api, connection)
+  await sync(api, connection)
+  const deck = await load(source)
+  expect(deck.cards[0]).toMatchObject({ local: op.result, remote: op.result, conflict: false })
+  expect(deck.cards[0].issue).toBeUndefined()
+  expect(deck.cards[0].rawSchedule).toBeUndefined()
+  expect(deck.history).toHaveLength(2)
+  expect(deck.history).toContainEqual(event)
+  expect(deck.cards[1].conflict).toBe(true)
+  expect(deck.pending).toMatchObject([{ id: different.id, status: 'conflict' }])
+  expect(write).not.toHaveBeenCalled()
+})
+it('resumes a blocked chain only after the first review is confirmed', async () => {
+  const { api, connection, source, cards } = await setup()
+  await rate(cards[0], 'Again')
+  const first = (await load(source)).cards[0]
+  await rate(first, 'Good', new Date(first.due))
+  const [head, tail] = (await load(source)).pending
+  await merge(
+    connection,
+    api.rows.filter((r) => r.id !== first.id),
+  )
+  const write = vi.spyOn(api, 'write')
+  await sync(api, connection)
+  expect(write).not.toHaveBeenCalled()
+  expect((await load(source)).pending).toHaveLength(2)
+  api.rows.find((r) => r.id === first.id)!.remote = head.result
+  await sync(api, connection)
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(write).toHaveBeenCalledWith(first.id, tail.result)
+  const deck = await load(source)
+  expect(deck.cards[0]).toMatchObject({ conflict: false, local: tail.result, remote: tail.result })
+  expect(deck.pending).toHaveLength(0)
+  expect(deck.history).toHaveLength(2)
+})
 it('reports duplicate keys', async () => {
   const { source, connection, api } = await setup()
   api.rows[0].key = api.rows[1].key

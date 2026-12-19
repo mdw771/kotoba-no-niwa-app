@@ -62,6 +62,8 @@ The app uses FSRS-7 from [ts-fsrs 6.0.1](https://github.com/open-spaced-repetiti
 
 On load, the app checks dates, counters, versions and operation IDs for consistency. Scheduler upgrades may require a migration. An unknown version blocks rating for that card. Keep SRS State intact while investigating.
 
+Notion may truncate Last Reviewed and Next Review to the minute. After UTC normalization, each value must match its timestamp in SRS State exactly or equal that timestamp with seconds and milliseconds set to zero. Scheduling and write confirmation use the original precise times. Local records and imports still require millisecond equality.
+
 ### Reading and writing Notion
 
 The app pins the [Notion API to 2026-12-01](https://developers.notion.com/guides/get-started/upgrade-guide-2026-12-01). Queries pass each requested column via `filter_properties`, follow pagination and check for [incomplete results](https://developers.notion.com/reference/query-a-data-source). Only a complete snapshot replaces local content. Rows with missing required fields, corrupt scheduling data or unsupported versions remain in Library with rating disabled. Open a row for details. Duplicate Keys are flagged for inspection. Library shows all due and new cards in their respective filters. Today applies the daily new card limit.
@@ -72,6 +74,8 @@ The `kotoba-no-niwa` IndexedDB database uses version 2. Each rating updates `car
 2. Otherwise check Review Revision and Last Review ID against the state before the rating. If they match, send one PATCH with all eight resulting properties.
 3. If the response is lost or inconclusive, read the page back and compare. Retries reuse the saved operation ID, timestamps and result.
 4. If remote progress has changed or the page has disappeared, keep the local operation and block further writes for that card.
+
+A full sync also checks previously blocked cards. If a valid page matches the first pending operation’s ID and complete scheduling result, the app acknowledges that review without rewriting it, preserves local history and resumes checking later events in order. Other conflicts remain blocked.
 
 With a token available, opening the app, returning to the foreground, reconnecting or requesting a manual sync triggers a full fetch. Requests run serially and back off according to [Notion’s rate limits](https://developers.notion.com/reference/request-limits). Pending events stay on the device during outages. A conflict blocks only the affected card. Export first, then compare the local and remote records in Settings. Discard local changes only if the remote record is correct. For a missing page, check permissions first.
 

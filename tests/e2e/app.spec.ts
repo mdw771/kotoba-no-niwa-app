@@ -53,7 +53,7 @@ test('mobile offline reload, bilingual UI and persistent rating', async ({ page,
 })
 
 import { schema, enums } from '../../src/data/codec'
-test('mock Notion: browser outbox survives reload and acknowledges lost PATCH', async ({
+test('mock Notion: reload and lost PATCH with minute-precision dates', async ({
   page,
   context,
   browserName,
@@ -113,6 +113,10 @@ test('mock Notion: browser outbox survives reload and acknowledges lost PATCH', 
         const patch = JSON.parse(body!).properties
         expect(Object.keys(patch)).toHaveLength(8)
         for (const [k, v] of Object.entries(patch)) Object.assign(properties[k], v)
+        for (const key of ['Last Reviewed', 'Next Review']) {
+          const date = properties[key].date as { start: string }
+          date.start = date.start.slice(0, 16) + ':00.000+00:00'
+        }
         return null
       }
       return row
@@ -171,6 +175,10 @@ test('mock Notion: browser outbox survives reload and acknowledges lost PATCH', 
   await expect(page.getByText('已同步', { exact: true })).toBeVisible({ timeout: 12000 })
   expect(writes).toBe(1)
   expect(properties['Review Count'].number).toBe(1)
+  await page.getByText('立即同步', { exact: true }).click()
+  await expect(page.getByText('已同步', { exact: true })).toBeVisible()
+  await expect(page.getByText('放弃本地修改')).toHaveCount(0)
+  expect(writes).toBe(1)
   const urls = await page.evaluate(async () =>
     Promise.all(
       (await caches.keys()).map(async (name) =>

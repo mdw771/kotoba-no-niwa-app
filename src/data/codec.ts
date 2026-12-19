@@ -9,7 +9,7 @@ import {
   type Kind,
   type Rating,
 } from '../domain/model'
-import { hydrate, instant } from '../domain/scheduler'
+import { hydrate } from '../domain/scheduler'
 
 export const schema: Record<string, string> = {
   Name: 'title',
@@ -108,6 +108,11 @@ export function patch(s: Schedule, fields: Fields) {
   if (new Blob([JSON.stringify(properties)]).size > 495000) throw new Problem('tooLarge')
   return { properties }
 }
+// Notion may drop seconds and milliseconds from date properties. Both inputs
+// are normalized UTC instants. Never accept an arbitrary shift within a minute.
+function matchesNotionDate(value: string, exact: string) {
+  return value === exact || value === exact.slice(0, 16) + ':00.000Z'
+}
 export function decode(p: Page, source: string, fields: Fields): Row {
   const id = uuid(p.id)
   if (!p.parent?.data_source_id || uuid(p.parent.data_source_id) !== source || !p.properties)
@@ -184,9 +189,10 @@ export function decode(p: Page, source: string, fields: Fields): Row {
   if (Object.values(s).some(Boolean)) {
     try {
       if (!s.state) throw new Problem('state')
-      s.due = instant(s.due)
-      s.last = instant(s.last)
-      hydrate(s, id)
+      const card = hydrate(s, id, matchesNotionDate)
+      // Preserve the original FSRS times for scheduling and outbox comparisons.
+      s.due = card.dueAt.toISOString()
+      s.last = card.lastReviewAt!.toISOString()
       if (Date.parse(s.last) > Date.now() + 300000) throw new Problem('clock')
       row.remote = s
     } catch (error) {

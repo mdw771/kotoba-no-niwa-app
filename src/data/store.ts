@@ -12,7 +12,7 @@ import {
   type Rating,
   type Row,
 } from '../domain/model'
-import { review } from '../domain/scheduler'
+import { equalSchedule, review } from '../domain/scheduler'
 import { demoRows } from './demo'
 
 interface Garden extends DBSchema {
@@ -137,16 +137,36 @@ export async function merge(connection: Connection, rows: Row[]) {
     box = tx.objectStore('outbox')
   const previous = new Map((await cards.index('source').getAll(source)).map((c) => [c.id, c]))
   const pending = await box.index('source').getAll(source)
-  const dirty = new Set(pending.map((o) => o.page))
+  const queues = new Map<string, Operation[]>()
+  for (const op of pending) {
+    const queue = queues.get(op.page) ?? []
+    queue.push(op)
+    queues.set(op.page, queue)
+  }
   const keys = new Map<string, number>()
   for (const r of rows) if (r.key && !r.missing) keys.set(r.key, (keys.get(r.key) ?? 0) + 1)
   const blocked = new Set<string>()
   for (const row of rows) {
     const old = previous.get(row.id)
     previous.delete(row.id)
-    const waiting = dirty.has(row.id)
+    const queue = queues.get(row.id) ?? []
+    const head = queue[0]
+    // A previous client may have rejected an already committed review.
+    // Only acknowledge the head, never skip or rebase an unconfirmed event.
+    const confirmed =
+      head?.status === 'conflict' &&
+      !row.issue &&
+      !row.missing &&
+      row.remote?.lastId === head.id &&
+      equalSchedule(row.remote, head.result)
+    if (confirmed) {
+      await box.delete(head.sequence!)
+      queue.shift()
+      for (const op of queue) await box.put({ ...op, status: 'pending', error: undefined })
+    }
+    const waiting = queue.length > 0
     const local = waiting && old ? old.local : row.remote
-    const conflict = waiting && !!(row.issue || row.missing || old?.conflict)
+    const conflict = waiting && !confirmed && !!(row.issue || row.missing || old?.conflict)
     if (conflict) blocked.add(row.id)
     await cards.put({
       ...row,
@@ -157,7 +177,7 @@ export async function merge(connection: Connection, rows: Row[]) {
     })
   }
   for (const c of previous.values()) {
-    if (dirty.has(c.id)) {
+    if (queues.has(c.id)) {
       blocked.add(c.id)
       await cards.put({ ...c, missing: true, conflict: true })
     } else await cards.delete([source, c.id])
