@@ -1,0 +1,15 @@
+node_modules
+dist
+.env*
+*.local
+test-results
+playwright-report
+*.log
+.DS_Store
+kotoba-*.json
+
+# Private design notes and local workspaces
+/notes/
+/private/
+*.pem
+*.key
