@@ -81,7 +81,14 @@ export function Review() {
   const { go, session, study, deck, cap, nextDue } = useApp(),
     { label, t, date } = useText()
   const count = session.length
-  const card = (!cap || count < cap) && study.items[0]
+  // A due timer can reorder the queue while the user is reading either side.
+  // Keep the current card until a rating or sync removes it from the queue.
+  const [currentId, setCurrentId] = useState<string | undefined>(study.items[0]?.id)
+  const card =
+    cap && count >= cap
+      ? undefined
+      : (study.items.find((item) => item.id === currentId) ?? study.items[0])
+  if (card?.id !== currentId) setCurrentId(card?.id)
   const total = cap ? Math.min(count + study.items.length, cap) : count + study.items.length
   return (
     <div className="review">

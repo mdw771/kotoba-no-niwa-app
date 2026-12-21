@@ -21,6 +21,36 @@ test('desktop keyboard, preview and library filters', async ({ page }) => {
   await page.keyboard.press('3')
   await expect(page.locator('progress')).toHaveAttribute('value', '1')
 })
+for (const [rating, elapsed, revealed] of [
+  ['忘记', '01:01', false],
+  ['困难', '15:00:00', true],
+] as const) {
+  test(`a due card after ${rating} waits for the current ${revealed ? 'answer' : 'prompt'}`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-05-10T16:00:00Z') })
+    await page.goto('./')
+    await page.getByText('开始复习').click()
+    const prompt = page.locator('.prompt')
+    const reveal = page.getByText('显示答案')
+    await expect(prompt).toHaveText('診察券')
+    await reveal.click()
+    await page.getByText(rating, { exact: true }).click()
+    await expect(prompt).toHaveText('起きる → 意向形？')
+    if (revealed) await reveal.click()
+
+    await page.clock.fastForward(elapsed)
+    // The queue has grown, but the user is still working on card two.
+    await expect(page.locator('progress')).toHaveAttribute('max', '6')
+    await expect(prompt).toHaveText('起きる → 意向形？')
+    if (revealed) await expect(page.locator('.answer')).toContainText('起きよう')
+    else await reveal.click()
+    await page.getByText('记得', { exact: true }).click()
+    await expect(prompt).toHaveText('診察券')
+    await expect(reveal).toBeVisible()
+    await expect(page.locator('progress')).toHaveAttribute('value', '2')
+  })
+}
 test('mobile offline reload, bilingual UI and persistent rating', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
